@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPAR — Boxing Rotation Timer</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@300;400;600;700&family=Barlow:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #E63329;
+    --gold: #F5A623;
+    --dark: #0A0A0A;
+    --mid: #161616;
+    --panel: #1E1E1E;
+    --border: #2A2A2A;
+    --text: #F0EDE8;
+    --muted: #6B6560;
+    --spar: #E63329;
+    --rest: #3A7CA5;
+    --break-col: #2D9E6B;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--dark);
+    color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ---- NOISE TEXTURE ---- */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.5;
+  }
+
+  /* ========= SETUP SCREEN ========= */
+  #setup-screen {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(72px, 15vw, 140px);
+    letter-spacing: 0.05em;
+    line-height: 0.9;
+    text-align: center;
+    color: var(--text);
+    position: relative;
+    margin-bottom: 8px;
+  }
+
+  .logo span {
+    color: var(--red);
+  }
+
+  .tagline {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px;
+    font-weight: 300;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 60px;
+  }
+
+  .setup-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    width: 100%;
+    max-width: 560px;
+    padding: 40px;
+  }
+
+  .setup-card h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 0.1em;
+    color: var(--gold);
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+  }
+
+  .setup-subtitle {
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 28px;
+  }
+
+  .roster-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 32px;
+  }
+
+  .roster-row {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .roster-toggle {
+    display: none;
+  }
+
+  .roster-label {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 14px 18px;
+    border: 1px solid var(--border);
+    background: var(--dark);
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .roster-label::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--border);
+    transition: background 0.2s;
+  }
+
+  .roster-toggle:checked + .roster-label {
+    border-color: var(--red);
+    background: rgba(230, 51, 41, 0.07);
+  }
+
+  .roster-toggle:checked + .roster-label::before {
+    background: var(--red);
+  }
+
+  .roster-toggle:not(:checked) + .roster-label {
+    opacity: 0.4;
+  }
+
+  .check-box {
+    width: 22px;
+    height: 22px;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    font-size: 13px;
+    color: transparent;
+  }
+
+  .roster-toggle:checked + .roster-label .check-box {
+    border-color: var(--red);
+    background: var(--red);
+    color: var(--text);
+  }
+
+  .roster-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 0.1em;
+    flex: 1;
+    transition: color 0.2s;
+  }
+
+  .roster-toggle:not(:checked) + .roster-label .roster-name {
+    color: var(--muted);
+  }
+
+  .absent-tag {
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 3px 8px;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .roster-toggle:not(:checked) + .roster-label .absent-tag {
+    opacity: 1;
+  }
+
+  .active-count {
+    text-align: center;
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+  .active-count span {
+    color: var(--gold);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    letter-spacing: 0.1em;
+  }
+
+  .start-btn {
+    width: 100%;
+    background: var(--red);
+    border: none;
+    color: var(--text);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 0.2em;
+    padding: 18px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .start-btn:hover { background: #ff3d32; transform: translateY(-1px); }
+  .start-btn:active { transform: translateY(0); }
+  .start-btn:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; transform: none; }
+
+  .error-msg {
+    color: var(--red);
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    margin-top: 10px;
+    display: none;
+  }
+
+  /* ========= SESSION SCREEN ========= */
+  #session-screen {
+    display: none;
+    min-height: 100vh;
+    flex-direction: column;
+  }
+
+  /* Header bar */
+  .session-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--mid);
+  }
+
+  .session-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 32px;
+    letter-spacing: 0.1em;
+    color: var(--text);
+  }
+  .session-logo span { color: var(--red); }
+
+  .session-meta {
+    display: flex;
+    gap: 32px;
+    align-items: center;
+  }
+
+  .meta-item {
+    text-align: center;
+  }
+  .meta-label {
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+  }
+  .meta-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 24px;
+    letter-spacing: 0.05em;
+    color: var(--gold);
+  }
+
+  .reset-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 8px 18px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .reset-btn:hover { border-color: var(--red); color: var(--red); }
+
+  /* Phase banner */
+  .phase-banner {
+    text-align: center;
+    padding: 28px 20px 20px;
+    position: relative;
+  }
+
+  .phase-label {
+    font-size: 11px;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .phase-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(36px, 7vw, 64px);
+    letter-spacing: 0.1em;
+    transition: color 0.4s;
+  }
+  .phase-name.spar { color: var(--spar); }
+  .phase-name.break { color: var(--break-col); }
+
+  /* Big timer */
+  .big-timer {
+    text-align: center;
+    padding: 0 20px 20px;
+  }
+
+  .timer-display {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(96px, 20vw, 180px);
+    letter-spacing: 0.05em;
+    line-height: 0.9;
+    transition: color 0.3s;
+    position: relative;
+    display: inline-block;
+  }
+
+  .timer-display.spar { color: var(--text); }
+  .timer-display.break { color: var(--break-col); }
+  .timer-display.warning { color: var(--gold); animation: pulse 0.5s ease infinite alternate; }
+
+  @keyframes pulse {
+    from { opacity: 1; }
+    to { opacity: 0.5; }
+  }
+
+  /* Progress bar */
+  .progress-wrap {
+    width: 100%;
+    max-width: 800px;
+    margin: 0 auto 28px;
+    padding: 0 32px;
+  }
+  .progress-bar {
+    height: 4px;
+    background: var(--border);
+    width: 100%;
+    position: relative;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--red);
+    transition: width 0.5s linear, background 0.4s;
+    width: 100%;
+  }
+  .progress-fill.break { background: var(--break-col); }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    padding: 0 20px 32px;
+  }
+
+  .ctrl-btn {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 0.15em;
+    padding: 14px 40px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .ctrl-btn.primary { background: var(--red); color: var(--text); }
+  .ctrl-btn.primary:hover { background: #ff3d32; }
+  .ctrl-btn.secondary { background: var(--panel); color: var(--text); border: 1px solid var(--border); }
+  .ctrl-btn.secondary:hover { border-color: var(--gold); color: var(--gold); }
+
+  /* Matchups grid */
+  .matchups-section {
+    flex: 1;
+    padding: 0 24px 40px;
+  }
+
+  .matchups-header {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+
+  .round-badge {
+    display: inline-block;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.3em;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 4px 16px;
+    margin-bottom: 6px;
+  }
+
+  .matchups-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 0.15em;
+    color: var(--text);
+  }
+
+  .matchups-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .match-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 20px 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 260px;
+    flex: 1;
+    max-width: 380px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .match-card::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--red);
+  }
+
+  .match-card.rest-card::before { background: var(--rest); }
+
+  .boxer-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 26px;
+    letter-spacing: 0.08em;
+    color: var(--text);
+    line-height: 1;
+    flex: 1;
+    text-align: center;
+  }
+
+  .vs-divider {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 14px;
+    letter-spacing: 0.2em;
+    color: var(--red);
+    flex-shrink: 0;
+  }
+
+  .rest-label {
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--rest);
+    display: block;
+    text-align: center;
+    margin-top: 4px;
+  }
+
+  .rest-card .boxer-name { color: var(--muted); }
+
+  /* Next round preview */
+  .next-preview {
+    border-top: 1px solid var(--border);
+    padding: 16px 24px;
+    background: var(--mid);
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .next-label {
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .next-pairs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .next-pair {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 4px 12px;
+    text-transform: uppercase;
+  }
+
+  /* Ring bell flash */
+  .bell-flash {
+    position: fixed;
+    inset: 0;
+    background: var(--red);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 999;
+    transition: opacity 0.1s;
+  }
+
+  .bell-flash.active {
+    animation: bellFlash 0.5s ease;
+  }
+
+  @keyframes bellFlash {
+    0% { opacity: 0; }
+    20% { opacity: 0.3; }
+    100% { opacity: 0; }
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--dark); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+
+  /* ========= BREAK OVERLAY ========= */
+  #break-overlay {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 24px 0;
+    text-align: center;
+  }
+
+  .break-eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.45em;
+    text-transform: uppercase;
+    color: var(--break-col);
+    margin-bottom: 10px;
+  }
+
+  .break-up-next {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(52px, 11vw, 96px);
+    letter-spacing: 0.08em;
+    line-height: 0.85;
+    color: var(--text);
+    margin-bottom: 24px;
+  }
+
+  .break-matchups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+
+  .break-match-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--red);
+    padding: 16px 28px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 220px;
+    flex: 1;
+    max-width: 340px;
+  }
+
+  .break-match-card.break-rest-card {
+    border-top-color: var(--rest);
+  }
+
+  .break-fighter {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(28px, 5vw, 40px);
+    letter-spacing: 0.08em;
+    color: var(--text);
+    flex: 1;
+    text-align: center;
+    line-height: 1;
+  }
+
+  .break-rest-card .break-fighter { color: var(--muted); }
+
+  .break-vs {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.2em;
+    color: var(--red);
+    flex-shrink: 0;
+  }
+
+  .break-timer-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .break-timer-label {
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .break-timer-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 42px;
+    letter-spacing: 0.05em;
+    color: var(--break-col);
+    transition: color 0.3s;
+  }
+
+  .break-timer-val.warning { color: var(--gold); animation: pulse 0.5s ease infinite alternate; }
+
+  @media (max-width: 600px) {
+    .session-header { padding: 12px 16px; flex-wrap: wrap; gap: 12px; }
+    .matchups-section { padding: 0 12px 32px; }
+    .match-card { min-width: 100%; }
+    .controls { gap: 10px; }
+    .ctrl-btn { padding: 12px 24px; font-size: 18px; }
+    .break-match-card { min-width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bell-flash" id="bellFlash"></div>
+
+<!-- SETUP SCREEN -->
+<div id="setup-screen">
+  <div class="logo">SP<span>A</span>R</div>
+  <div class="tagline">Boxing Rotation Timer</div>
+
+  <div class="setup-card">
+    <h2>Today's Roster</h2>
+    <div class="setup-subtitle">Uncheck anyone who's absent</div>
+
+    <div class="roster-list" id="rosterList"></div>
+
+    <div class="active-count" id="activeCount"><span>5</span> fighters active</div>
+
+    <button class="start-btn" id="startBtn">Start Session</button>
+    <div class="error-msg" id="errorMsg">At least 2 fighters must be present.</div>
+  </div>
+</div>
+
+<!-- COMPLETION SCREEN -->
+<div id="complete-screen" style="display:none; min-height:100vh; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px 20px;">
+  <div style="font-family:'Bebas Neue',sans-serif; font-size:clamp(60px,12vw,120px); letter-spacing:0.05em; line-height:0.9; color:var(--text); margin-bottom:12px;">
+    SESSION<br><span style="color:var(--red);">COMPLETE</span>
+  </div>
+  <div style="font-size:12px; letter-spacing:0.4em; text-transform:uppercase; color:var(--muted); margin-bottom:48px;" id="completeSubtitle">3 cycles &bull; 15 rounds</div>
+  <button class="start-btn" style="max-width:360px; width:100%;" id="completeRestartBtn">START NEW SESSION</button>
+</div>
+
+<!-- SESSION SCREEN -->
+<div id="session-screen">
+  <div class="session-header">
+    <div class="session-logo">SP<span>A</span>R</div>
+    <div class="session-meta">
+      <div class="meta-item">
+        <span class="meta-label">Round</span>
+        <span class="meta-value" id="roundCounter">1</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Cycle</span>
+        <span class="meta-value" id="cycleCounter">1 / 3</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Fighters</span>
+        <span class="meta-value" id="fighterCount">0</span>
+      </div>
+    </div>
+    <button class="reset-btn" id="resetBtn">← Back</button>
+  </div>
+
+  <div class="phase-banner">
+    <div class="phase-label" id="phaseLabel">Current Phase</div>
+    <div class="phase-name spar" id="phaseName">SPARRING</div>
+  </div>
+
+  <div class="big-timer">
+    <div class="timer-display spar" id="timerDisplay">2:00</div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+  </div>
+
+  <!-- BREAK OVERLAY: shown instead of matchups grid during rest period -->
+  <div id="break-overlay">
+    <div class="break-eyebrow">Rest — Coming Up Next</div>
+    <div class="break-up-next" id="breakUpNextLabel">UP NEXT</div>
+    <div class="break-matchups" id="breakMatchups"></div>
+    <div class="break-timer-row">
+      <span class="break-timer-label">Break ends in</span>
+      <span class="break-timer-val" id="breakTimerVal">1:00</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl-btn primary" id="playPauseBtn">PAUSE</button>
+    <button class="ctrl-btn secondary" id="skipBtn">SKIP →</button>
+  </div>
+
+  <div class="matchups-section">
+    <div class="matchups-header">
+      <div class="round-badge" id="roundBadge">ROUND 1 OF N</div>
+      <div class="matchups-title">Current Matchups</div>
+    </div>
+    <div class="matchups-grid" id="matchupsGrid"></div>
+  </div>
+
+  <div class="next-preview" id="nextPreview">
+    <span class="next-label">Up Next</span>
+    <div class="next-pairs" id="nextPairs"></div>
+  </div>
+</div>
+
+<script>
+// ========= STATE =========
+let boxers = [];
+let rotation = [];      // array of rounds; each round = array of pairs (or [boxer] for rest)
+let currentRoundIdx = 0;
+let cycleCount = 1;
+let maxCycles = 3;      // 3 if all 5 present, 4 otherwise
+let phase = 'spar';     // 'spar' | 'break'
+let timeLeft = 120;
+let totalTime = 120;
+let timerInterval = null;
+let isPaused = false;
+
+const SPAR_DURATION = 120;
+const BREAK_DURATION = 60;
+
+// ========= FIXED ROSTER =========
+const ROSTER = ['Paul', 'Tony', 'Jerry', 'Robert', 'Tyler'];
+let active = new Set(ROSTER); // everyone on by default
+
+function renderRoster() {
+  const list = document.getElementById('rosterList');
+  list.innerHTML = '';
+  ROSTER.forEach((name, i) => {
+    const isOn = active.has(name);
+    const row = document.createElement('div');
+    row.className = 'roster-row';
+    row.innerHTML = `
+      <input type="checkbox" class="roster-toggle" id="tog_${i}" ${isOn ? 'checked' : ''} />
+      <label class="roster-label" for="tog_${i}">
+        <div class="check-box">✓</div>
+        <span class="roster-name">${name}</span>
+        <span class="absent-tag">Absent</span>
+      </label>
+    `;
+    list.appendChild(row);
+    row.querySelector('input').addEventListener('change', e => {
+      if (e.target.checked) active.add(name);
+      else active.delete(name);
+      updateActiveCount();
+    });
+  });
+  updateActiveCount();
+}
+
+function updateActiveCount() {
+  const n = active.size;
+  document.getElementById('activeCount').innerHTML = `<span>${n}</span> fighter${n !== 1 ? 's' : ''} active`;
+  document.getElementById('startBtn').disabled = n < 2;
+  document.getElementById('errorMsg').style.display = 'none';
+}
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  if (active.size < 2) {
+    document.getElementById('errorMsg').style.display = 'block';
+    return;
+  }
+  boxers = ROSTER.filter(n => active.has(n));
+  startSession();
+});
+
+renderRoster();
+
+// ========= HELPERS =========
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ========= ROTATION BUILDER =========
+// Randomized round-robin. Each session the matchups are reshuffled.
+// All 5 present: Paul fixed at position 0 (sits out round 1), others shuffled. 3 cycles.
+// <5 present: fully shuffled order. 4 cycles.
+function buildRotation(names) {
+  const hasBye = names.length % 2 !== 0;
+  const allFive = ROSTER.every(r => names.includes(r));
+  let list;
+  const rounds = [];
+
+  if (hasBye) {
+    if (allFive) {
+      // Paul sits out round 1; shuffle the other 4 for variety each session
+      const others = shuffle(names.filter(n => n !== 'Paul'));
+      list = ['Paul', ...others, '__BYE__'];
+    } else {
+      list = [...shuffle(names), '__BYE__'];
+    }
+  } else {
+    list = shuffle(names);
+  }
+
+  const total = list.length;
+  const half = total / 2;
+  const numRounds = total - 1;
+  const fixed = list[0];
+  const rotating = list.slice(1);
+
+  for (let r = 0; r < numRounds; r++) {
+    const round = [];
+    const rList = [fixed, ...rotating];
+    for (let i = 0; i < half; i++) {
+      const a = rList[i];
+      const b = rList[total - 1 - i];
+      if (a === '__BYE__' || b === '__BYE__') {
+        round.push({ type: 'rest', boxer: a === '__BYE__' ? b : a });
+      } else {
+        round.push({ type: 'match', a, b });
+      }
+    }
+    rounds.push(round);
+    rotating.unshift(rotating.pop());
+  }
+
+  return rounds;
+}
+
+// ========= SESSION START =========
+function startSession() {
+  const allFive = ROSTER.every(r => boxers.includes(r));
+  maxCycles = allFive ? 3 : 4;
+  rotation = buildRotation(boxers);
+  currentRoundIdx = 0;
+  cycleCount = 1;
+  phase = 'spar';
+  isPaused = false;
+
+  document.getElementById('setup-screen').style.display = 'none';
+  const sess = document.getElementById('session-screen');
+  sess.style.display = 'flex';
+
+  document.getElementById('fighterCount').textContent = boxers.length;
+  updateSessionUI();
+  startTimer();
+}
+
+// ========= TIMER =========
+function startTimer() {
+  clearInterval(timerInterval);
+  timeLeft = phase === 'spar' ? SPAR_DURATION : BREAK_DURATION;
+  totalTime = timeLeft;
+  isPaused = false;
+  document.getElementById('playPauseBtn').textContent = 'PAUSE';
+  updateTimerDisplay();
+  timerInterval = setInterval(tick, 1000);
+}
+
+function tick() {
+  if (isPaused) return;
+  timeLeft--;
+  updateTimerDisplay();
+  if (timeLeft <= 0) {
+    ringBell();
+    if (phase === 'spar') {
+      phase = 'break';
+      startTimer();
+    } else {
+      // Advance round
+      currentRoundIdx++;
+      if (currentRoundIdx >= rotation.length) {
+        if (cycleCount >= maxCycles) {
+          // All cycles done — show completion, stop timer
+          showSessionComplete();
+          return;
+        }
+        // New cycle: reshuffle for variety
+        rotation = buildRotation(boxers);
+        currentRoundIdx = 0;
+        cycleCount++;
+      }
+      phase = 'spar';
+      updateSessionUI();
+      startTimer();
+    }
+  }
+}
+
+function updateTimerDisplay() {
+  const mins = Math.floor(timeLeft / 60);
+  const secs = timeLeft % 60;
+  const str = `${mins}:${secs.toString().padStart(2, '0')}`;
+  const isBreak = phase === 'break';
+  const isWarning = timeLeft <= 10;
+
+  // Main timer (shown during spar, hidden during break)
+  const el = document.getElementById('timerDisplay');
+  el.textContent = str;
+  el.className = 'timer-display';
+  if (isWarning) { el.classList.add('warning'); }
+  else if (isBreak) { el.classList.add('break'); }
+  else { el.classList.add('spar'); }
+
+  // Show/hide break overlay vs normal timer+matchups
+  const breakOverlay = document.getElementById('break-overlay');
+  const bigTimer = document.querySelector('.big-timer');
+  const matchupsSection = document.getElementById('matchupsGrid').closest('.matchups-section');
+
+  if (isBreak) {
+    bigTimer.style.display = 'none';
+    matchupsSection.style.display = 'none';
+    breakOverlay.style.display = 'flex';
+    // Sync break countdown
+    const btv = document.getElementById('breakTimerVal');
+    btv.textContent = str;
+    btv.className = 'break-timer-val' + (isWarning ? ' warning' : '');
+  } else {
+    bigTimer.style.display = '';
+    matchupsSection.style.display = '';
+    breakOverlay.style.display = 'none';
+  }
+
+  // Progress
+  const pct = (timeLeft / totalTime) * 100;
+  const fill = document.getElementById('progressFill');
+  fill.style.width = pct + '%';
+  fill.className = 'progress-fill' + (isBreak ? ' break' : '');
+
+  // Phase banner
+  document.getElementById('phaseName').textContent = isBreak ? 'BREAK' : 'SPARRING';
+  document.getElementById('phaseName').className = 'phase-name ' + (isBreak ? 'break' : 'spar');
+  document.getElementById('phaseLabel').textContent = isBreak ? 'Rest Up' : 'Current Phase';
+}
+
+function ringBell() {
+  const flash = document.getElementById('bellFlash');
+  flash.classList.remove('active');
+  void flash.offsetWidth;
+  flash.classList.add('active');
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    playBuzzer(ctx);
+  } catch(e) {}
+}
+
+// Boxing buzzer: three short sharp blasts
+function playBuzzer(ctx) {
+  const blastCount = 3;
+  const blastDuration = 0.18;
+  const blastGap = 0.10;
+  for (let i = 0; i < blastCount; i++) {
+    const t = ctx.currentTime + i * (blastDuration + blastGap);
+    // Main tone
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    // Distortion for harsh buzzer character
+    const wave = ctx.createWaveShaper();
+    wave.curve = (function() {
+      const n = 256, c = new Float32Array(n);
+      for (let j = 0; j < n; j++) { const x = (j * 2) / n - 1; c[j] = (Math.PI + 400) * x / (Math.PI + 400 * Math.abs(x)); }
+      return c;
+    })();
+    osc.connect(wave); wave.connect(gain); gain.connect(ctx.destination);
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(220, t);
+    osc.frequency.setValueAtTime(210, t + blastDuration * 0.5);
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.55, t + 0.01);
+    gain.gain.setValueAtTime(0.55, t + blastDuration - 0.02);
+    gain.gain.linearRampToValueAtTime(0, t + blastDuration);
+    osc.start(t); osc.stop(t + blastDuration + 0.05);
+    // Second harmonic layer
+    const osc2 = ctx.createOscillator();
+    const gain2 = ctx.createGain();
+    osc2.connect(gain2); gain2.connect(ctx.destination);
+    osc2.type = 'square';
+    osc2.frequency.setValueAtTime(440, t);
+    gain2.gain.setValueAtTime(0, t);
+    gain2.gain.linearRampToValueAtTime(0.15, t + 0.01);
+    gain2.gain.setValueAtTime(0.15, t + blastDuration - 0.02);
+    gain2.gain.linearRampToValueAtTime(0, t + blastDuration);
+    osc2.start(t); osc2.stop(t + blastDuration + 0.05);
+  }
+}
+
+// ========= SESSION UI =========
+function updateSessionUI() {
+  const round = rotation[currentRoundIdx];
+  const total = rotation.length;
+
+  document.getElementById('roundCounter').textContent = currentRoundIdx + 1;
+  document.getElementById('cycleCounter').textContent = cycleCount + ' / ' + maxCycles;
+  document.getElementById('cycleCounter').textContent = cycleCount;
+  document.getElementById('roundBadge').textContent = `ROUND ${currentRoundIdx + 1} OF ${total}`;
+
+  // Matchups grid
+  const grid = document.getElementById('matchupsGrid');
+  grid.innerHTML = '';
+  round.forEach(pair => {
+    const card = document.createElement('div');
+    if (pair.type === 'rest') {
+      card.className = 'match-card rest-card';
+      card.innerHTML = `
+        <div style="flex:1;text-align:center;">
+          <div class="boxer-name">${pair.boxer}</div>
+          <span class="rest-label">Resting This Round</span>
+        </div>
+      `;
+    } else {
+      card.className = 'match-card';
+      card.innerHTML = `
+        <div class="boxer-name">${pair.a}</div>
+        <div class="vs-divider">VS</div>
+        <div class="boxer-name">${pair.b}</div>
+      `;
+    }
+    grid.appendChild(card);
+  });
+
+  // Next round preview (bottom bar)
+  const nextIdx = (currentRoundIdx + 1) % rotation.length;
+  const nextRound = rotation[nextIdx];
+  const nextPairs = document.getElementById('nextPairs');
+  nextPairs.innerHTML = '';
+  nextRound.forEach(pair => {
+    const span = document.createElement('div');
+    span.className = 'next-pair';
+    if (pair.type === 'rest') {
+      span.textContent = `${pair.boxer} (rest)`;
+    } else {
+      span.textContent = `${pair.a} vs ${pair.b}`;
+    }
+    nextPairs.appendChild(span);
+  });
+
+  // Populate break overlay with NEXT round
+  const breakMatchups = document.getElementById('breakMatchups');
+  breakMatchups.innerHTML = '';
+  nextRound.forEach(pair => {
+    const card = document.createElement('div');
+    if (pair.type === 'rest') {
+      card.className = 'break-match-card break-rest-card';
+      card.innerHTML = `
+        <div style="flex:1;text-align:center;">
+          <div class="break-fighter">${pair.boxer}</div>
+          <span class="rest-label" style="color:var(--rest);">Sitting Out</span>
+        </div>`;
+    } else {
+      card.className = 'break-match-card';
+      card.innerHTML = `
+        <div class="break-fighter">${pair.a}</div>
+        <div class="break-vs">VS</div>
+        <div class="break-fighter">${pair.b}</div>`;
+    }
+    breakMatchups.appendChild(card);
+  });
+}
+
+// ========= SESSION COMPLETE =========
+function showSessionComplete() {
+  clearInterval(timerInterval);
+  const totalRounds = maxCycles * rotation.length;
+  document.getElementById('completeSubtitle').textContent =
+    maxCycles + ' cycles • ' + totalRounds + ' rounds';
+  document.getElementById('session-screen').style.display = 'none';
+  const cs = document.getElementById('complete-screen');
+  cs.style.display = 'flex';
+}
+
+document.getElementById('completeRestartBtn').addEventListener('click', () => {
+  document.getElementById('complete-screen').style.display = 'none';
+  // Reset roster to all checked
+  active = new Set(ROSTER);
+  document.getElementById('setup-screen').style.display = 'flex';
+  renderRoster();
+});
+
+// ========= CONTROLS =========
+document.getElementById('playPauseBtn').addEventListener('click', () => {
+  isPaused = !isPaused;
+  document.getElementById('playPauseBtn').textContent = isPaused ? 'RESUME' : 'PAUSE';
+});
+
+document.getElementById('skipBtn').addEventListener('click', () => {
+  clearInterval(timerInterval);
+  ringBell();
+  if (phase === 'spar') {
+    phase = 'break';
+  } else {
+    currentRoundIdx++;
+    if (currentRoundIdx >= rotation.length) {
+      if (cycleCount >= maxCycles) {
+        showSessionComplete();
+        return;
+      }
+      rotation = buildRotation(boxers);
+      currentRoundIdx = 0;
+      cycleCount++;
+    }
+    phase = 'spar';
+    updateSessionUI();
+  }
+  startTimer();
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  clearInterval(timerInterval);
+  active = new Set(ROSTER);
+  document.getElementById('session-screen').style.display = 'none';
+  document.getElementById('setup-screen').style.display = 'flex';
+  renderRoster();
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (document.getElementById('session-screen').style.display !== 'flex') return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    document.getElementById('playPauseBtn').click();
+  }
+  if (e.code === 'ArrowRight') {
+    document.getElementById('skipBtn').click();
+  }
+});
+</script>
+</body>
+</html>
